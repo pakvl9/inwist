@@ -14,8 +14,10 @@ impl File {
 
         let mut pos = 0u32;
 
+        // char в расте занимает от 1 до 4 байт
         for i in content.chars() {
-            pos += 1;
+            pos += i.len_utf8() as u32;
+
             if i == '\n' {
                 line_s.push(pos);
             }
@@ -61,33 +63,46 @@ impl SrcMgr {
     pub fn loc(&self, pos: Pos) -> Option<Loc> {
         let file = self.get(pos.file_id)?;
 
-        let mut it = u32::MAX;
-        for i in file.line_s {
-            if i >= pos.offset {
-                it = i-1;
-            }
-        }
-        if it == u32::MAX && !file.line_s.is_empty() {
-            it = (file.line_s.len() - 1) as u32;
+        // В Расте char занимает от 1 до 4 байт, если не первый байт чтобы не было паники
+        if !file.src.is_char_boundary(pos.offset as usize) {
+            return None;
         }
 
-        let line = it + 1;
+        let mut it = 0usize;
+
+        // ..in file.line_s забирает владение вектором line_s
+        // iter() позволяет перебрать элементы не забирая его во владение
+        // поэтому &i, потому что iter возвращает ссылки
+        for (idx, &i) in file.line_s.iter().enumerate() {
+            if i > pos.offset {
+                break;
+            }
+
+            it = idx;
+        }
+
+        // не нужно в текущей реализации
+        //if it == u32::MAX && !file.line_s.is_empty() {
+        //    it = (file.line_s.len() - 1) as u32;
+        //}
+
+        let line = it as u32 + 1;
         let col  = pos.offset - file.line_s[it];
 
         Some(Loc{line, col})
     }
 
-    pub fn line_content(&self, pos: Pos) -> &str {
+    pub fn line_content(&self, pos: Pos) -> Option<&str> {
         let file = self.get(pos.file_id)?;
-        let line = self.loc(pos).line;
+        let line = self.loc(pos)?.line as usize;
 
-        let line_start = file.line_s.get(line - 1)?;
+        let line_start = *file.line_s.get(line - 1)? as usize;
         let line_end   = if line < file.line_s.len() {
-            file.line_s[line] - 1
+            file.line_s[line] as usize - 1
         } else {
             file.src.len()
         };
 
-        &file.src[line_start..line_end]
+        file.src.get(line_start..line_end)
     }
 }

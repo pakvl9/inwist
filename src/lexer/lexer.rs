@@ -1,5 +1,5 @@
-use super::token::*;
-use super::file_reg::*;
+use crate::token::*;
+use crate::source_mgr::*;
 use std::collections::HashMap;
 
 pub struct Lexer {
@@ -14,7 +14,7 @@ pub struct Lexer {
 }
 
 impl Lexer {
-    pub fn lex_init(file: File) -> Self {
+    pub fn new(file: File) -> Self {
         let keyws = HashMap::from([
             ("let",    TokenType::LET),
             ("func",   TokenType::FUNC),
@@ -100,35 +100,35 @@ impl Lexer {
 
     fn skip_ign(&mut self) -> Result<(), String> {
         loop {
-            while self.cursor.peek().is_some_and(|c| c.is_whitespace()) {
-                self.cursor.advance();
+            while self.peek().is_some_and(|c| c.is_whitespace()) {
+                self.advance();
             }
 
-            if self.cursor.rest().starts_with("//") {
-                while let Some(c) = self.cursor.peek() {
+            if self.rest().starts_with("//") {
+                while let Some(c) = self.peek() {
                     if c == '\n' {
                         break
                     }
 
-                    self.cursor.advance();
+                    self.advance();
                 }
 
                 continue;
             }
 
-            if self.cursor.rest().starts_with("/*") {
-                let l_st = self.cursor.line;
-                let c_st = self.cursor.col;
+            if self.rest().starts_with("/*") {
+                let l_st = self.line;
+                let c_st = self.col;
 
-                self.cursor.advance();self.cursor.advance();
+                self.advance();self.advance();
 
-                while !self.cursor.rest().starts_with("*/") {
-                    if self.cursor.advance().is_none() {
+                while !self.rest().starts_with("*/") {
+                    if self.advance().is_none() {
                         return Err(format!("Unclosed comment at {l_st}:{c_st}"));
                     }
                 }
 
-                self.cursor.advance();self.cursor.advance();
+                self.advance();self.advance();
 
                 continue;
             }
@@ -139,7 +139,7 @@ impl Lexer {
         Ok(())
     }
 
-    pub fn lex_next(&mut self) -> Result<Token<'a>, String> {
+    pub fn lex_next(&mut self) -> Result<Token, String> {
         self.skip_ign()?;
     }
 }
